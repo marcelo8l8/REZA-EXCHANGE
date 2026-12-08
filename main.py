@@ -5,7 +5,7 @@ import time
 import requests
 from datetime import datetime
 
-BOT_TOKEN = os.getenv("9227445414:AAF0Kx3Ht6VKuoZVAFezQl8KSgHVhDQjJOE")
+توکن_ربات = os.getenv("BOT_TOKEN")
 CHANNEL = "@EXCHANGE8l8"
 
 if not BOT_TOKEN:
