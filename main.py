@@ -2,9 +2,11 @@
 import requests
 import time
 from datetime import datetime
+from getpass import getpass
 
-# توکن را فقط داخل گوشی خودت وارد کن
-توکن_ربات = "9227445414:AAF0Kx3Ht6VKuoZVAFezQl8KSgHVhDQjJOE"
+print("توکن جدید ربات را وارد کن:")
+توکن_ربات = getpass("Token: ").strip()
+
 کانال = "@EXCHANGE8l8"
 
 ارزها = {
@@ -20,14 +22,15 @@ from datetime import datetime
     "the-open-network": "تون‌کوین"
 }
 
+
 def get_prices():
     پاسخ = requests.get(
         "https://nerkh.jahankhahan.shop/data/live.json",
         timeout=20
     )
     پاسخ.raise_for_status()
-    نرخ = پاسخ.json()["rates"]
 
+    نرخ = پاسخ.json()["rates"]
     دلار = float(نرخ["dollar"])
     تتر = float(نرخ["tether"])
 
@@ -44,16 +47,13 @@ def get_prices():
         timeout=30
     )
     پاسخ.raise_for_status()
-    داده = پاسخ.json()
 
+    داده = پاسخ.json()
     نتیجه = []
 
     for شناسه, نام in ارزها.items():
         قیمت = داده[شناسه]["usd"]
-        تغییر = داده[شناسه].get("usd_24h_change")
-
-        if تغییر is None:
-            تغییر = 0
+        تغییر = داده[شناسه].get("usd_24h_change") or 0
 
         نتیجه.append({
             "نام": نام,
@@ -68,7 +68,7 @@ def انتشار():
     try:
         print("در حال دریافت قیمت‌ها...")
 
-        دلار, تتر, فهرست = دریافت_قیمت‌ها()
+        دلار, تتر, فهرست = get_prices()
 
         فهرست.sort(
             key=lambda x: x["تغییر"],
@@ -84,8 +84,8 @@ def انتشار():
 
             خطوط.append(
                 f"{شماره}. <b>{ارز['نام']}</b>\n"
-                f"   💰 {ارز['قیمت']:,.0f} تومان\n"
-                f"   {وضعیت} {علامت}{تغییر:.2f}%"
+                f"💰 {ارز['قیمت']:,.0f} تومان\n"
+                f"{وضعیت} {علامت}{تغییر:.2f}%"
             )
 
         بیشترین_رشد = فهرست[0]
@@ -125,6 +125,7 @@ def انتشار():
             timeout=30
         )
 
+        پاسخ.raise_for_status()
         نتیجه = پاسخ.json()
 
         if نتیجه.get("ok"):
@@ -142,4 +143,3 @@ while True:
     انتشار()
     print("۱۰ دقیقه تا پیام بعدی...")
     time.sleep(600)
-      
