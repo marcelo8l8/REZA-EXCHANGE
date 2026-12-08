@@ -1,3 +1,4 @@
+
 name: REZA BOT SERVER
 
 on:
@@ -28,5 +29,6 @@ jobs:
       - name: Start bot
         env:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
-        run: python main.py
+          PYTHONUNBUFFERED: "1"
+        run: python -u main.py
         
