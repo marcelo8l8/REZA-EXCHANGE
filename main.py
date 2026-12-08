@@ -1,13 +1,15 @@
 
+
+import os
 import requests
 import time
 from datetime import datetime
-from getpass import getpass
 
-print("توکن جدید ربات را وارد کن:")
-توکن_ربات = getpass("Token: ").strip()
+BOT_TOKEN = os.getenv("9227445414:AAF0Kx3Ht6VKuoZVAFezQl8KSgHVhDQjJOE")
+CHANNEL = "@EXCHANGE8l8"
 
-کانال = "@EXCHANGE8l8"
+if not BOT_TOKEN:
+    raise ValueError("متغیر BOT_TOKEN در تنظیمات سرور ثبت نشده است.")
 
 ارزها = {
     "bitcoin": "بیت‌کوین",
@@ -21,7 +23,6 @@ print("توکن جدید ربات را وارد کن:")
     "tron": "ترون",
     "the-open-network": "تون‌کوین"
 }
-
 
 def get_prices():
     پاسخ = requests.get(
@@ -47,18 +48,18 @@ def get_prices():
         timeout=30
     )
     پاسخ.raise_for_status()
-
     داده = پاسخ.json()
+
     نتیجه = []
 
     for شناسه, نام in ارزها.items():
-        قیمت = داده[شناسه]["usd"]
-        تغییر = داده[شناسه].get("usd_24h_change") or 0
+        قیمت = float(داده[شناسه]["usd"])
+        تغییر = float(داده[شناسه].get("usd_24h_change") or 0)
 
         نتیجه.append({
             "نام": نام,
             "قیمت": قیمت * دلار,
-            "تغییر": float(تغییر)
+            "تغییر": تغییر
         })
 
     return دلار, تتر, نتیجه
@@ -68,7 +69,7 @@ def انتشار():
     try:
         print("در حال دریافت قیمت‌ها...")
 
-        دلار, تتر, فهرست = get_prices()
+        دلار، تتر، فهرست = get_prices()
 
         فهرست.sort(
             key=lambda x: x["تغییر"],
@@ -90,7 +91,6 @@ def انتشار():
 
         بیشترین_رشد = فهرست[0]
         بیشترین_افت = فهرست[-1]
-
         زمان = datetime.now()
 
         پیام = (
@@ -116,9 +116,9 @@ def انتشار():
         )
 
         پاسخ = requests.post(
-            f"https://api.telegram.org/bot{توکن_ربات}/sendMessage",
+            f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage",
             data={
-                "chat_id": کانال,
+                "chat_id": CHANNEL,
                 "text": پیام,
                 "parse_mode": "HTML"
             },
@@ -142,4 +142,5 @@ print("REZA EXCHANGE V15 روشن شد!")
 while True:
     انتشار()
     print("۱۰ دقیقه تا پیام بعدی...")
+    time.sleep(600)
     time.sleep(600)
