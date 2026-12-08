@@ -1,97 +1,72 @@
 
         
+    
 import os
 import time
 import requests
 from datetime import datetime
 
-# تنظیمات
+# تنظیمات اصلی
 BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
 CHANNEL = "@EXCHANGE8l8"
 
-NERKHARA_URL = "https://nerkhara.com/api/v1/latest/usd.json"
-BACKUP_URL = (
-    "https://raw.githubusercontent.com/iran-market/"
-    "iran-market.github.io/main/data/popular.json"
-)
-COINGECKO_URL = "https://api.coingecko.com/api/v3/simple/price"
+API = "https://nerkhara.com/api/v1/latest.json"
 
 session = requests.Session()
 session.headers.update({
-    "User-Agent": "REZA-EXCHANGE/17.0"
+    "User-Agent": "REZA-EXCHANGE/18.0"
 })
 
+# ۱۰ رمزارز جدید
+CRYPTO = {
+    "bitcoin": "بیت‌کوین",
+    "ethereum": "اتریوم",
+    "tether": "تتر",
+    "sol": "سولانا",
+    "xrp": "ریپل",
+    "bnb": "بایننس‌کوین",
+    "doge": "دوج‌کوین",
+    "ltc": "لایت‌کوین",
+    "trx": "ترون",
+    "ada": "کاردانو",
+    "ton": "تون‌کوین",
+    "dot": "پولکادات",
+    "bch": "بیت‌کوین‌کش"
+}
 
-def get_json(url, params=None):
-    response = session.get(
-        url, params=params, timeout=25
-    )
+
+def get_data():
+    response = session.get(API, timeout=30)
     response.raise_for_status()
-    return response.json()
 
+    data = response.json()
+    items = data.get("items")
 
-def get_dollar_rate():
-    # منبع اول: NerkhAra
-    try:
-        data = get_json(NERKHARA_URL)
-        item = data["item"]
+    if not isinstance(items, list):
+        raise ValueError("ساختار اطلاعات API معتبر نیست")
 
-        price = float(item["price"])
-        if price > 0 and not item.get("stale", False):
-            return price, "NerkhAra"
-    except Exception as e:
-        print("منبع اول دلار در دسترس نیست:", e)
-
-    # منبع دوم: Iran Market
-    try:
-        data = get_json(BACKUP_URL)
-
-        if data.get("meta", {}).get("stale", False):
-            raise ValueError("اطلاعات منبع دوم قدیمی است")
-
-        for item in data["data"]:
-            if item.get("symbol") == "USD_IRR_FREE":
-                price = float(item["price"])
-
-                if price > 0 and not item.get("stale", False):
-                    return price, "Iran Market"
-
-        raise ValueError("قیمت دلار پیدا نشد")
-
-    except Exception as e:
-        print("منبع دوم دلار هم در دسترس نیست:", e)
-        raise RuntimeError("هیچ منبع معتبری برای دلار در دسترس نیست")
-
-
-def get_crypto_prices(dollar):
-    data = get_json(
-        COINGECKO_URL,
-        params={
-            "ids": "bitcoin,ethereum,tether",
-            "vs_currencies": "usd",
-            "include_24hr_change": "true"
-        }
-    )
-
-    result = {}
-
-    names = {
-        "bitcoin": "بیت‌کوین",
-        "ethereum": "اتریوم",
-        "tether": "تتر"
+    return {
+        item.get("id"): item
+        for item in items
+        if item.get("id")
     }
 
-    for coin_id, name in names.items():
-        usd = float(data[coin_id]["usd"])
-        toman = usd * dollar
-        change = data[coin_id].get("usd_24h_change")
 
-        result[name] = {
-            "price": toman,
-            "change": change
-        }
+def get_price(data, symbol):
+    item = data.get(symbol)
 
-    return result
+    if not item:
+        raise ValueError(f"قیمت {symbol} پیدا نشد")
+
+    if item.get("stale", False):
+        raise ValueError(f"قیمت {symbol} قدیمی است")
+
+    price = item.get("price")
+
+    if price is None or float(price) <= 0:
+        raise ValueError(f"قیمت {symbol} معتبر نیست")
+
+    return float(price)
 
 
 def money(value):
@@ -102,8 +77,81 @@ def change_text(value):
     if value is None:
         return "نامشخص"
 
-    sign = "+" if value >= 0 else ""
+    value = float(value)
+    sign = "+" if value > 0 else ""
     return f"{sign}{value:.2f}%"
+
+
+def get_crypto_price(item, usdt_price):
+    # اولویت با قیمت مستقیم تومانی
+    local_price = item.get("price_irt")
+
+    if local_price is not None and float(local_price) > 0:
+        return float(local_price)
+
+    # در غیر این صورت تبدیل قیمت USDT به تومان
+    usd_price = float(item["price"])
+    return usd_price * usdt_price
+
+
+def build_message(data):
+    # ارزها و طلا
+    dollar = get_price(data, "usd")
+    euro = get_price(data, "eur")
+    dirham = get_price(data, "aed")
+    gold = get_price(data, "gold-18k")
+    usdt_price = get_price(data, "usdt")
+
+    message = (
+        "🚀 <b>REZA EXCHANGE | V18</b>\n"
+        "━━━━━━━━━━━━━━━━━━\n"
+        "💱 <b>نرخ ارزها</b>\n\n"
+        f"🇺🇸 دلار: {money(dollar)} تومان\n"
+        f"🇪🇺 یورو: {money(euro)} تومان\n"
+        f"🇦🇪 درهم: {money(dirham)} تومان\n\n"
+        "━━━━━━━━━━━━━━━━━━\n"
+        "🪙 <b>قیمت طلا</b>\n\n"
+        f"🥇 طلای ۱۸ عیار (هر گرم): "
+        f"{money(gold)} تومان\n\n"
+        "━━━━━━━━━━━━━━━━━━\n"
+        "📊 <b>قیمت رمزارزها</b>\n"
+    )
+
+    missing = []
+
+    for coin_id, name in CRYPTO.items():
+        item = data.get(coin_id)
+
+        try:
+            if not item or item.get("stale", False):
+                raise ValueError("قیمت موجود نیست یا قدیمی است")
+
+            price = get_crypto_price(item, usdt_price)
+            change = change_text(item.get("change_pct"))
+
+            message += (
+                f"\n🔹 <b>{name}</b>\n"
+                f"💰 {money(price)} تومان\n"
+                f"📈 تغییر ۲۴ ساعته: {change}\n"
+            )
+
+        except Exception as e:
+            print(f"خطا در {name}:", e)
+            missing.append(name)
+
+    now = datetime.now().strftime("%Y/%m/%d - %H:%M")
+
+    message += (
+        "\n━━━━━━━━━━━━━━━━━━\n"
+        f"🕒 زمان انتشار: {now}\n"
+        "ℹ️ قیمت‌ها تقریبی و صرفاً جهت اطلاع هستند.\n"
+        "© REZA EXCHANGE"
+    )
+
+    if missing:
+        print("قیمت‌های دریافت‌نشده:", ", ".join(missing))
+
+    return message
 
 
 def send_message(message):
@@ -130,61 +178,37 @@ def send_message(message):
 
 
 def publish():
-    print("در حال دریافت نرخ دلار...")
+    print("در حال دریافت اطلاعات بازار...")
 
-    dollar, source = get_dollar_rate()
-    print("نرخ دلار دریافت شد:", dollar)
+    data = get_data()
 
-    print("در حال دریافت قیمت ارزهای دیجیتال...")
-    coins = get_crypto_prices(dollar)
+    print("اطلاعات دریافت شد.")
+    message = build_message(data)
 
-    now = datetime.now().strftime("%Y/%m/%d - %H:%M")
-
-    message = (
-        "🚀 <b>REZA EXCHANGE | V17</b>\n"
-        "━━━━━━━━━━━━━━━━━━\n"
-        f"💵 <b>دلار آزاد:</b> {money(dollar)} تومان\n"
-        "━━━━━━━━━━━━━━━━━━\n"
-    )
-
-    for name, info in coins.items():
-        message += (
-            f"\n🪙 <b>{name}</b>\n"
-            f"💰 قیمت: {money(info['price'])} تومان\n"
-            f"📊 تغییر ۲۴ ساعته: "
-            f"{change_text(info['change'])}\n"
-        )
-
-    message += (
-        "\n━━━━━━━━━━━━━━━━━━\n"
-        f"📡 منبع نرخ دلار: {source}\n"
-        f"🕒 زمان انتشار: {now}\n"
-        "ℹ️ قیمت‌ها تقریبی و صرفاً جهت اطلاع هستند.\n"
-        "© REZA EXCHANGE"
-    )
-
+    print("در حال ارسال پیام به تلگرام...")
     send_message(message)
-    print("پیام جدید با موفقیت منتشر شد!")
+
+    print("پیام V18 با موفقیت منتشر شد!")
 
 
 def main():
     if not BOT_TOKEN:
-        print("خطا: کلید BOT_TOKEN در GitHub Secrets تنظیم نشده!")
+        print("خطا: BOT_TOKEN در GitHub Secrets تنظیم نشده!")
         return
 
-    print("REZA EXCHANGE V17 روشن شد!")
+    print("REZA EXCHANGE V18 روشن شد!")
 
     while True:
         try:
             publish()
 
         except Exception as e:
-            print("خطا در انتشار:", repr(e))
+            print("خطا:", repr(e))
 
-        print("۱۰ دقیقه تا بررسی و انتشار بعدی...")
+        print("۱۰ دقیقه تا انتشار بعدی...")
         time.sleep(600)
 
 
 if __name__ == "__main__":
     main()
-    
+        
