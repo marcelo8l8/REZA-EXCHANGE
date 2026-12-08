@@ -1,15 +1,15 @@
 
 
 import os
-import requests
 import time
+import requests
 from datetime import datetime
 
 BOT_TOKEN = os.getenv("9227445414:AAF0Kx3Ht6VKuoZVAFezQl8KSgHVhDQjJOE")
 CHANNEL = "@EXCHANGE8l8"
 
 if not BOT_TOKEN:
-    raise ValueError("متغیر BOT_TOKEN در تنظیمات سرور ثبت نشده است.")
+    raise ValueError("BOT_TOKEN در تنظیمات Railway ثبت نشده است.")
 
 ارزها = {
     "bitcoin": "بیت‌کوین",
@@ -23,6 +23,7 @@ if not BOT_TOKEN:
     "tron": "ترون",
     "the-open-network": "تون‌کوین"
 }
+
 
 def get_prices():
     پاسخ = requests.get(
@@ -48,13 +49,15 @@ def get_prices():
         timeout=30
     )
     پاسخ.raise_for_status()
-    داده = پاسخ.json()
 
+    داده = پاسخ.json()
     نتیجه = []
 
     for شناسه, نام in ارزها.items():
         قیمت = float(داده[شناسه]["usd"])
-        تغییر = float(داده[شناسه].get("usd_24h_change") or 0)
+        تغییر = float(
+            داده[شناسه].get("usd_24h_change") or 0
+        )
 
         نتیجه.append({
             "نام": نام,
@@ -69,7 +72,7 @@ def انتشار():
     try:
         print("در حال دریافت قیمت‌ها...")
 
-        دلار، تتر، فهرست = get_prices()
+        دلار, تتر, فهرست = get_prices()
 
         فهرست.sort(
             key=lambda x: x["تغییر"],
@@ -81,7 +84,12 @@ def انتشار():
         for شماره, ارز in enumerate(فهرست, 1):
             تغییر = ارز["تغییر"]
             علامت = "+" if تغییر >= 0 else ""
-            وضعیت = "🟢" if تغییر > 0 else "🔴" if تغییر < 0 else "⚪"
+
+            وضعیت = (
+                "🟢" if تغییر > 0
+                else "🔴" if تغییر < 0
+                else "⚪"
+            )
 
             خطوط.append(
                 f"{شماره}. <b>{ارز['نام']}</b>\n"
@@ -143,4 +151,4 @@ while True:
     انتشار()
     print("۱۰ دقیقه تا پیام بعدی...")
     time.sleep(600)
-    time.sleep(600)
+    
