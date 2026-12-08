@@ -1,21 +1,25 @@
 
-
 import os
 import time
 import requests
 from datetime import datetime
 
-توکن_ربات = os.getenv("BOT_TOKEN")
-CHANNEL = "@EXCHANGE8l8"
+# دریافت امن توکن از GitHub Secrets
+BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
 
 if not BOT_TOKEN:
-    raise ValueError("BOT_TOKEN در تنظیمات Railway ثبت نشده است.")
+    raise ValueError("توکن BOT_TOKEN در GitHub Secrets تنظیم نشده است.")
 
-ارزها = {
+CHANNEL = "@EXCHANGE8l8"
+
+RATE_API = "https://nerkh.jahankhahan.shop/data/live.json"
+COINGECKO_API = "https://api.coingecko.com/api/v3/simple/price"
+
+COINS = {
     "bitcoin": "بیت‌کوین",
     "ethereum": "اتریوم",
     "tether": "تتر",
-    "binancecoin": "بایننس‌کوین",
+    "binancecoin": "بایننس کوین",
     "solana": "سولانا",
     "ripple": "ریپل",
     "dogecoin": "دوج‌کوین",
@@ -24,131 +28,135 @@ if not BOT_TOKEN:
     "the-open-network": "تون‌کوین"
 }
 
+session = requests.Session()
+session.headers.update({"User-Agent": "REZA-EXCHANGE/1.0"})
+
 
 def get_prices():
-    پاسخ = requests.get(
-        "https://nerkh.jahankhahan.shop/data/live.json",
-        timeout=20
-    )
-    پاسخ.raise_for_status()
+    # دریافت نرخ دلار
+    response = session.get(RATE_API, timeout=20)
+    response.raise_for_status()
 
-    نرخ = پاسخ.json()["rates"]
-    دلار = float(نرخ["dollar"])
-    تتر = float(نرخ["tether"])
+    rates = response.json()["rates"]
+    dollar = float(rates["دلار"])
 
-    if دلار <= 0 or تتر <= 0:
-        raise ValueError("نرخ دلار یا تتر نامعتبر است")
+    if dollar <= 0:
+        raise ValueError("نرخ دلار نامعتبر است.")
 
-    پاسخ = requests.get(
-        "https://api.coingecko.com/api/v3/simple/price",
+    # دریافت قیمت ارزهای دیجیتال
+    response = session.get(
+        COINGECKO_API,
         params={
-            "ids": ",".join(ارزها.keys()),
+            "ids": ",".join(COINS.keys()),
             "vs_currencies": "usd",
             "include_24hr_change": "true"
         },
         timeout=30
     )
-    پاسخ.raise_for_status()
+    response.raise_for_status()
 
-    داده = پاسخ.json()
-    نتیجه = []
+    data = response.json()
+    results = []
 
-    for شناسه, نام in ارزها.items():
-        قیمت = float(داده[شناسه]["usd"])
-        تغییر = float(
-            داده[شناسه].get("usd_24h_change") or 0
+    for coin_id, name in COINS.items():
+        if coin_id not in data:
+            continue
+
+        usd = float(data[coin_id]["usd"])
+        change = float(
+            data[coin_id].get("usd_24h_change") or 0
         )
 
-        نتیجه.append({
-            "نام": نام,
-            "قیمت": قیمت * دلار,
-            "تغییر": تغییر
+        toman = usd * dollar
+
+        results.append({
+            "name": name,
+            "price": toman,
+            "change": change
         })
 
-    return دلار, تتر, نتیجه
+    if not results:
+        raise ValueError("قیمت هیچ ارزی دریافت نشد.")
+
+    return dollar, results
 
 
-def انتشار():
+def publish():
     try:
         print("در حال دریافت قیمت‌ها...")
 
-        دلار, تتر, فهرست = get_prices()
+        dollar, coins = get_prices()
 
-        فهرست.sort(
-            key=lambda x: x["تغییر"],
+        coins.sort(
+            key=lambda x: x["change"],
             reverse=True
         )
 
-        خطوط = []
+        lines = []
 
-        for شماره, ارز in enumerate(فهرست, 1):
-            تغییر = ارز["تغییر"]
-            علامت = "+" if تغییر >= 0 else ""
+        for number, coin in enumerate(coins, 1):
+            change = coin["change"]
 
-            وضعیت = (
-                "🟢" if تغییر > 0
-                else "🔴" if تغییر < 0
-                else "⚪"
+            if change > 0:
+                status = "🟢"
+                sign = "+"
+            elif change < 0:
+                status = "🔴"
+                sign = ""
+            else:
+                status = "⚪"
+                sign = ""
+
+            lines.append(
+                f"{number}. <b>{coin['name']}</b>\n"
+                f"💰 قیمت: {coin['price']:,.0f} تومان\n"
+                f"📊 تغییر ۲۴ ساعته: "
+                f"{status} {sign}{change:.2f}%"
             )
 
-            خطوط.append(
-                f"{شماره}. <b>{ارز['نام']}</b>\n"
-                f"💰 {ارز['قیمت']:,.0f} تومان\n"
-                f"{وضعیت} {علامت}{تغییر:.2f}%"
-            )
+        now = datetime.now()
 
-        بیشترین_رشد = فهرست[0]
-        بیشترین_افت = فهرست[-1]
-        زمان = datetime.now()
-
-        پیام = (
-            "🚀 <b>REZA EXCHANGE | V15</b>\n"
+        message = (
+            "🚀 <b>REZA EXCHANGE | V16</b>\n"
             "━━━━━━━━━━━━━━━━━━\n"
-            "💱 <b>نرخ ارزهای بازار</b>\n\n"
-            f"💵 دلار: {دلار:,.0f} تومان\n"
-            f"💲 تتر: {تتر:,.0f} تومان\n"
+            f"💵 نرخ دلار: {dollar:,.0f} تومان\n"
             "━━━━━━━━━━━━━━━━━━\n"
-            "📊 <b>۱۰ ارز دیجیتال برتر</b>\n\n"
-            + "\n\n".join(خطوط) +
-            "\n\n━━━━━━━━━━━━━━━━━━\n"
-            "🏆 <b>رتبه‌بندی تغییرات ۲۴ ساعته</b>\n"
-            f"📈 بیشترین رشد: {بیشترین_رشد['نام']} "
-            f"({بیشترین_رشد['تغییر']:+.2f}%)\n"
-            f"📉 بیشترین افت: {بیشترین_افت['نام']} "
-            f"({بیشترین_افت['تغییر']:+.2f}%)\n"
+            "📊 <b>قیمت ارزهای دیجیتال</b>\n\n"
+            + "\n\n".join(lines)
+            + "\n\n━━━━━━━━━━━━━━━━━━\n"
+            f"📅 تاریخ: {now.strftime('%Y/%m/%d')}\n"
+            f"🕒 ساعت: {now.strftime('%H:%M:%S')}\n"
+            "ℹ️ قیمت‌ها تقریبی و صرفاً جهت اطلاع هستند.\n"
             "━━━━━━━━━━━━━━━━━━\n"
-            f"📅 {زمان.strftime('%Y/%m/%d')}\n"
-            f"🕒 {زمان.strftime('%H:%M:%S')}\n"
-            "ℹ️ قیمت‌ها تقریبی و جهت اطلاع هستند.\n"
             "© REZA EXCHANGE"
         )
 
-        پاسخ = requests.post(
+        response = session.post(
             f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage",
             data={
                 "chat_id": CHANNEL,
-                "text": پیام,
+                "text": message,
                 "parse_mode": "HTML"
             },
             timeout=30
         )
 
-        پاسخ.raise_for_status()
-        نتیجه = پاسخ.json()
+        response.raise_for_status()
+        result = response.json()
 
-        if نتیجه.get("ok"):
+        if result.get("ok"):
             print("پیام جدید با موفقیت منتشر شد!")
         else:
-            print("خطای تلگرام:", نتیجه.get("description"))
+            print("خطای تلگرام:", result)
 
-    except Exception as خطا:
-        print("خطا:", type(خطا).__name__, str(خطا))
+    except Exception as error:
+        print("خطا:", type(error).__name__, str(error))
 
 
-print("REZA EXCHANGE V15 روشن شد!")
+print("REZA EXCHANGE V16 روشن شد!")
 
 while True:
-    انتشار()
+    publish()
     print("۱۰ دقیقه تا پیام بعدی...")
     time.sleep(600)
     
