@@ -20,7 +20,7 @@ from datetime import datetime
     "the-open-network": "تون‌کوین"
 }
 
-def دریافت_قیمت‌ها():
+def get_prices():
     پاسخ = requests.get(
         "https://nerkh.jahankhahan.shop/data/live.json",
         timeout=20
